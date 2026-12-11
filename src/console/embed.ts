@@ -15,6 +15,7 @@ import { press, release, clearQueued } from './buttons';
 import { mergeStrings } from './i18n';
 import { startConsole, pressSelect, forgetUnreachable } from './program/loader';
 import { readSource, gameFromScript, guard, mayInsert, type DiskSource } from './embed-disks';
+import { fetchCatalogue, installDisk, openIdbStore, updatesFor } from './disk-library';
 import { readPlate, applyPlate } from './nameplate';
 import { readSplash, splashWithoutImage } from './splash-config';
 import { applySplash } from './web/splash-logo';
@@ -150,6 +151,32 @@ if (embed !== null && window.parent !== window) {
     else if (inDrive && tvOn) startConsole('warm');
   }
 
+  /* ---- the disk library (GAM-117): disks installed from a catalogue, kept in IndexedDB for offline play ---- */
+  const library = openIdbStore();
+  async function install(c: Extract<PGDCommand, { command: 'install' }>){
+    try {
+      const cat = await fetchCatalogue(c.catalogue, { keys: c.keys });
+      const entry = cat.disks.find(d => d.id === c.id);
+      if (!entry) throw new Error(`the catalogue has no disk "${c.id}"`);
+      const kept = await installDisk(c.catalogue, entry, library);
+      event('disk_installed', { game: kept.id, version: kept.version });
+      insert({ pgdisk: kept.bytes }, c.boot, c.request);
+    } catch (err) { refuse(c.id ?? null, c.request, message(err)); }
+  }
+  async function uninstall(id: string, request: number | undefined){
+    try { await library.remove(id); event('disk_removed', { game: id }); reply(request, true); }
+    catch (err) { reply(request, false, { error: message(err) }); }
+  }
+  async function checkUpdates(catalogue: string, keys: string[] | undefined, request: number | undefined){
+    try {
+      const cat = await fetchCatalogue(catalogue, { keys });
+      const ids = updatesFor(await library.list(), cat, catalogue).map(e => e.id);
+      post({ pgd: 1, type: 'updates', request, ids });
+    } catch (err) { reply(request, false, { error: message(err) }); }
+  }
+  // put every installed disk back in the box: they play with no connection
+  library.list().then(kept => { for (const d of kept) insert({ pgdisk: d.bytes }, false, undefined); }).catch(() => {});
+
   /* HOLD from the page: applied now if a game is running, otherwise when the next one starts (once: the player can still
      press HOLD themselves after that) */
   let wantPause: boolean | null = null;
@@ -183,6 +210,17 @@ if (embed !== null && window.parent !== window) {
       case 'insert':
         if (!mayInsert(from, location.origin, allowList)) refuse(null, c.request, `${from} may not insert disks (add it to PUBLIC_PGD_EMBED_ORIGINS)`);
         else insert(c.disk as DiskSource, c.boot, c.request);
+        break;
+      case 'install':
+        if (!mayInsert(from, location.origin, allowList)) refuse(c.id ?? null, c.request, `${from} may not install disks (add it to PUBLIC_PGD_EMBED_ORIGINS)`);
+        else void install(c);
+        break;
+      case 'uninstall':
+        if (!mayInsert(from, location.origin, allowList)) reply(c.request, false, { error: `${from} may not remove disks` });
+        else void uninstall(c.id, c.request);
+        break;
+      case 'updates':
+        if (typeof c.catalogue === 'string') void checkUpdates(c.catalogue, c.keys, c.request);
         break;
       case 'game': {
         const w = waiting.get(c.request); if (!w) break;

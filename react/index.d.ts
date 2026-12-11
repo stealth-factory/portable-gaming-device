@@ -121,7 +121,9 @@ export type PGDMessage =
   /** How tall the page in the frame is, and which layout it picked (desk, phone-portrait, tablet-portrait, console). */
   | { pgd: 1; type: 'size'; height: number; layout: string }
   /** A disk inserted without its game was loaded: send the game with `{ command: 'game', request, game }`. */
-  | { pgd: 1; type: 'need'; request: number; id: string };
+  | { pgd: 1; type: 'need'; request: number; id: string }
+  /** The answer to an `updates` command: installed disks the catalogue has a newer version of. */
+  | { pgd: 1; type: 'updates'; request?: number; ids: string[] };
 
 /** Commands from the page to the console. */
 export type PGDCommand =
@@ -149,6 +151,16 @@ export type PGDCommand =
   /** Put a disk in the box (or replace one inserted earlier with the same id); `boot` loads it at once.
       Only the console's own origin, localhost and the build's PUBLIC_PGD_EMBED_ORIGINS may insert. */
   | { command: 'insert'; disk: PGDDiskSource; boot?: boolean; request?: number }
+  /** Install a disk from a catalogue (tools/disks/README.md, format 1): the console downloads its .pgdisk, checks its
+      size and SHA-256 against the catalogue, keeps it in IndexedDB so it plays offline, and puts it in the box. It
+      comes back on every later load of the console, with or without a connection. With `keys` (raw Ed25519 public
+      keys, base64) the catalogue must be signed by one of them. Installing again replaces the kept copy (an update).
+      The same origins as `insert` may install. Answers like `insert`, after a `disk_installed` event. */
+  | { command: 'install'; catalogue: string; id: string; keys?: string[]; boot?: boolean; request?: number }
+  /** Forget an installed disk: it stays in the box until the console next loads. */
+  | { command: 'uninstall'; id: string; request?: number }
+  /** Ask which installed disks from this catalogue have a newer version; answered with an `updates` message. */
+  | { command: 'updates'; catalogue: string; keys?: string[]; request?: number }
   /** The answer to a `need` message: the game.js source, or why there isn't one. */
   | { command: 'game'; request: number; game?: string; error?: string };
 

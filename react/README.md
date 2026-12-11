@@ -143,6 +143,26 @@ PUBLIC_PGD_EMBED_ORIGINS="https://builder.example.com,https://*.vercel.app" npm 
 
 Everything else (props, state, events) works from any origin.
 
+### Installed disks: a game store, played offline
+
+`disks` and `insertDisk` last until the frame reloads. To keep a game, install it from a catalogue instead: the console downloads the `.pgdisk`, checks it against the catalogue and keeps it in IndexedDB, so it is back in the box on every later load, with or without a connection (also in the installed web app).
+
+The catalogue is the same format 1 `index.json` the PGD site publishes ([tools/disks/README.md](../tools/disks/README.md)): any site can serve one, so a store keeps its own list of games and the console only needs its address.
+
+```tsx
+const pgd = useRef<PGDConsoleHandle>(null);
+const CATALOGUE = 'https://store.example.com/disks/v1/index.json';
+
+// install (or update to the catalogue's version) and boot it
+pgd.current?.send({ command: 'install', catalogue: CATALOGUE, id: 'rock-drop', boot: true, request: 1 });
+// which installed disks have a newer version? answered with { type: 'updates', ids }
+pgd.current?.send({ command: 'updates', catalogue: CATALOGUE, request: 2 });
+// forget one (it leaves the box when the console next loads)
+pgd.current?.send({ command: 'uninstall', id: 'rock-drop', request: 3 });
+```
+
+Pass `keys` (raw Ed25519 public keys, base64, as in `tools/disks/keys/`) to require a signed catalogue. The same origins that may insert disks may install them. The console sends `disk_installed` and `disk_removed` events, and answers `install` as it answers `insert`.
+
 ## Your own nameplate
 
 The silver badge on the set reads `PGD · PORTABLE GAMING DEVICE`, over a `PGD-01 · GREEN P1` line that follows the phosphor dial. Your app can put its own name or logo there:
