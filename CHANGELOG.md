@@ -3,6 +3,12 @@
 Every release of PGD (called Game Guy up to v0.10.0), and what changed in it. Generated from the commit
 subjects, which is why they are worth writing carefully.
 
+## [0.23.1] - 2026-12-12
+
+### Bug Fixes
+
+- **console**: Drop boot sounds queued on a suspended audio context (GAM-142) (#200)
+
 ## [0.23.0] - 2026-12-12
 
 ### Features
