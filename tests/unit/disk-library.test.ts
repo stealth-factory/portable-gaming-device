@@ -1,7 +1,7 @@
 /* GAM-117: the web disk drive. Disks installed from a catalogue, checked and kept for offline play. */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { diskUrl, fetchCatalogue, installDisk, memoryStore, parseCatalogue, updatesFor, verifySignature, type CatalogueEntry } from '../../src/console/disk-library';
+import { diskUrl, fetchCatalogue, installDisk, memoryStore, parseCatalogue, signatureUrl, updatesFor, verifySignature, type CatalogueEntry } from '../../src/console/disk-library';
 import { readSource } from '../../src/console/embed-disks';
 // @ts-expect-error: a plain script with no type declarations
 import * as pg from '../../tools/disks/pgdisk.mjs';
@@ -48,6 +48,18 @@ describe('signatures', () => {
     expect((await fetchCatalogue(CAT, { keys: [DEV_KEY], fetch })).disks).toHaveLength(1);
     await expect(fetchCatalogue(CAT, { keys: [DEV_KEY], fetch: site({ '/disks/v1/index.json': INDEX }) })).rejects.toThrow(/signature: HTTP 404/);
   });
+  it('fails closed on an empty key list', async () => {
+    const fetch = site({ '/disks/v1/index.json': INDEX, '/disks/v1/index.json.sig': SIG });
+    await expect(fetchCatalogue(CAT, { keys: [], fetch })).rejects.toThrow(/no keys/);
+  });
+  it('looks for the signature beside the catalogue, keeping its query', async () => {
+    expect(signatureUrl(`${CAT}?channel=beta`)).toBe('https://store.example.com/disks/v1/index.json.sig?channel=beta');
+    expect(signatureUrl('/disks/v1/index.json?channel=beta')).toBe('/disks/v1/index.json.sig?channel=beta');
+    const seen: string[] = [];
+    const fetch = site({ '/disks/v1/index.json': INDEX, '/disks/v1/index.json.sig': SIG }, seen);
+    await fetchCatalogue(`${CAT}?channel=beta`, { keys: [DEV_KEY], fetch });
+    expect(seen[1]).toBe('https://store.example.com/disks/v1/index.json.sig?channel=beta');
+  });
 });
 
 describe('installDisk', () => {
@@ -67,6 +79,14 @@ describe('installDisk', () => {
     await expect(installDisk(CAT, ENTRY, store, { fetch: site({ '/disks/v1/rock-drop-2.pgdisk': tampered }) })).rejects.toThrow(/SHA-256/);
     await expect(installDisk(CAT, ENTRY, store, { fetch: site({ '/disks/v1/rock-drop-2.pgdisk': FILE.subarray(1) }) })).rejects.toThrow(/bytes/);
     await expect(installDisk(CAT, { ...ENTRY, contract: 2 }, store, { fetch: site({}) })).rejects.toThrow(/contract 2/);
+    expect(await store.list()).toEqual([]);
+  });
+  it('stops reading a file that runs past its catalogue size', async () => {
+    const store = memoryStore();
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({ pull(c) { pulled++; c.enqueue(new Uint8Array(64 * 1024)); } });
+    await expect(installDisk(CAT, ENTRY, store, { fetch: async () => new Response(endless) })).rejects.toThrow(/bigger than the catalogue says/);
+    expect(pulled).toBeLessThan(4);
     expect(await store.list()).toEqual([]);
   });
   it('keeps the working copy when the host refuses the new one', async () => {

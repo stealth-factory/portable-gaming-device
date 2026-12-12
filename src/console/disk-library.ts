@@ -53,24 +53,29 @@ const HEX64 = /^[0-9a-f]{64}$/;
 /** The largest disk file the console will download: well above today's biggest (about 100 KB). */
 export const MAX_DISK_BYTES = 4 * 1024 * 1024;
 
+type Fields = { readonly [k: string]: unknown };
+const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isCount = (v: unknown, min: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min;
+
 /** Check a catalogue's shape. Entries this console can't run (another contract) are kept: the caller decides. */
 export function parseCatalogue(json: unknown): Catalogue {
-  const c = json as Record<string, any>;
-  if (!c || typeof c !== 'object' || c.format !== 1) throw new Error('not a format 1 disk catalogue');
-  if (!Array.isArray(c.disks)) throw new Error('catalogue has no disks list');
+  if (!isObject(json) || json.format !== 1) throw new Error('not a format 1 disk catalogue');
+  const list = json.disks;
+  if (!Array.isArray(list)) throw new Error('catalogue has no disks list');
   const seen = new Set<string>();
-  const disks = c.disks.map((d: Record<string, any>, i: number): CatalogueEntry => {
+  const disks = list.map((d: unknown, i: number): CatalogueEntry => {
     const at = `catalogue disk ${i}`;
-    if (!d || typeof d !== 'object') throw new Error(`${at} is not an object`);
-    if (typeof d.id !== 'string' || !ID.test(d.id)) throw new Error(`${at} has a bad id`);
-    if (seen.has(d.id)) throw new Error(`catalogue lists "${d.id}" twice`);
-    seen.add(d.id);
-    if (!Number.isInteger(d.version) || d.version < 1) throw new Error(`"${d.id}" has a bad version`);
-    if (!Number.isInteger(d.contract) || d.contract < 1) throw new Error(`"${d.id}" has a bad contract`);
-    if (typeof d.sha256 !== 'string' || !HEX64.test(d.sha256)) throw new Error(`"${d.id}" has a bad sha256`);
-    if (!Number.isInteger(d.bytes) || d.bytes < 1 || d.bytes > MAX_DISK_BYTES) throw new Error(`"${d.id}" has a bad size`);
-    if (typeof d.url !== 'string' || !d.url) throw new Error(`"${d.id}" has no url`);
-    return { id: d.id, version: d.version, contract: d.contract, rating: String(d.rating ?? ''), sha256: d.sha256, bytes: d.bytes, url: d.url, page: typeof d.page === 'string' ? d.page : undefined };
+    if (!isObject(d)) throw new Error(`${at} is not an object`);
+    const { id, version, contract, sha256, bytes, url, rating, page } = d;
+    if (typeof id !== 'string' || !ID.test(id)) throw new Error(`${at} has a bad id`);
+    if (seen.has(id)) throw new Error(`catalogue lists "${id}" twice`);
+    seen.add(id);
+    if (!isCount(version, 1)) throw new Error(`"${id}" has a bad version`);
+    if (!isCount(contract, 1)) throw new Error(`"${id}" has a bad contract`);
+    if (typeof sha256 !== 'string' || !HEX64.test(sha256)) throw new Error(`"${id}" has a bad sha256`);
+    if (!isCount(bytes, 1) || bytes > MAX_DISK_BYTES) throw new Error(`"${id}" has a bad size`);
+    if (typeof url !== 'string' || !url) throw new Error(`"${id}" has no url`);
+    return { id, version, contract, rating: String(rating ?? ''), sha256, bytes, url, page: typeof page === 'string' ? page : undefined };
   });
   return { format: 1, disks };
 }
@@ -95,14 +100,24 @@ export async function verifySignature(data: Uint8Array, sig: string, keys: strin
   return false;
 }
 
-/** Fetch and check a catalogue. With `keys`, the catalogue must carry a signature (index.json.sig beside it) from one of them. */
+/** The signature's address: index.json.sig beside the catalogue, keeping any query (`index.json?channel=beta`). */
+export function signatureUrl(catalogueUrl: string): string {
+  const placeholder = 'http://pgd.invalid';
+  const u = new URL(catalogueUrl, `${placeholder}/`);
+  u.pathname += '.sig';
+  return u.origin === placeholder ? u.pathname + u.search + u.hash : u.href;
+}
+
+/** Fetch and check a catalogue. With `keys`, the catalogue must carry a signature (index.json.sig beside it) from one
+    of them; an empty list fails closed rather than meaning "unsigned". Leave `keys` out to accept an unsigned one. */
 export async function fetchCatalogue(url: string, opts: { keys?: string[]; fetch?: Fetch } = {}): Promise<Catalogue> {
   const get = opts.fetch ?? fetch;
   const res = await get(url, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`catalogue: HTTP ${res.status}`);
   const raw = new Uint8Array(await res.arrayBuffer());
-  if (opts.keys?.length) {
-    const sigRes = await get(`${url}.sig`, { cache: 'no-cache' });
+  if (opts.keys !== undefined) {
+    if (!opts.keys.length) throw new Error('no keys to check the catalogue signature with');
+    const sigRes = await get(signatureUrl(url), { cache: 'no-cache' });
     if (!sigRes.ok) throw new Error(`catalogue signature: HTTP ${sigRes.status}`);
     if (!(await verifySignature(raw, await sigRes.text(), opts.keys))) throw new Error('catalogue signature does not verify');
   }
@@ -117,13 +132,37 @@ export function diskUrl(catalogueUrl: string, entry: CatalogueEntry): string {
   return u.origin === placeholder ? u.pathname + u.search + u.hash : u.href;
 }
 
+/** Read a response body, giving up as soon as it passes `limit` bytes, so a server can't fill the tab's memory. */
+async function readAtMost(res: Response, limit: number, id: string): Promise<Uint8Array> {
+  const tooBig = () => new Error(`"${id}" is bigger than the catalogue says (${limit} bytes)`);
+  if (!res.body) {
+    const all = new Uint8Array(await res.arrayBuffer());
+    if (all.length > limit) throw tooBig();
+    return all;
+  }
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    got += value.length;
+    if (got > limit) { void reader.cancel().catch(() => {}); throw tooBig(); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(got);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
 /** Download one disk, check it against its catalogue entry, and keep it. Returns what was stored. */
 export async function installDisk(catalogueUrl: string, entry: CatalogueEntry, store: DiskStore, opts: { fetch?: Fetch; contract?: number; now?: () => number; accept?: (bytes: Uint8Array) => void } = {}): Promise<InstalledDisk> {
   const contract = opts.contract ?? 1;
   if (entry.contract > contract) throw new Error(`"${entry.id}" needs console contract ${entry.contract}; this console has ${contract}`);
   const res = await (opts.fetch ?? fetch)(diskUrl(catalogueUrl, entry));
   if (!res.ok) throw new Error(`"${entry.id}": HTTP ${res.status}`);
-  const bytes = new Uint8Array(await res.arrayBuffer());
+  const bytes = await readAtMost(res, Math.min(entry.bytes, MAX_DISK_BYTES), entry.id);
   if (bytes.length !== entry.bytes) throw new Error(`"${entry.id}" is ${bytes.length} bytes; the catalogue says ${entry.bytes}`);
   if ((await sha256Hex(bytes)) !== entry.sha256) throw new Error(`"${entry.id}" does not match its SHA-256`);
   // the host's own check (that the console can read the disk) runs before the stored copy is replaced, so a bad

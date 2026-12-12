@@ -154,8 +154,9 @@ export type PGDCommand =
   /** Install a disk from a catalogue (tools/disks/README.md, format 1): the console downloads its .pgdisk, checks its
       size and SHA-256 against the catalogue, keeps it in IndexedDB so it plays offline, and puts it in the box. It
       comes back on every later load of the console, with or without a connection. With `keys` (raw Ed25519 public
-      keys, base64) the catalogue must be signed by one of them. Installing again replaces the kept copy (an update).
-      The same origins as `insert` may install. Answers like `insert`, after a `disk_installed` event. */
+      keys, base64) the catalogue must be signed by one of them; an empty list refuses every catalogue. Installing
+      again replaces the kept copy (an update). The disk is kept only if its id, game.js and game factory all read.
+      The same origins as `insert` may install, uninstall and ask for updates. Answers like `insert`, after a `disk_installed` event. */
   | { command: 'install'; catalogue: string; id: string; keys?: string[]; boot?: boolean; request?: number }
   /** Forget an installed disk: it stays in the box until the console next loads. */
   | { command: 'uninstall'; id: string; request?: number }

@@ -8,7 +8,7 @@
    localhost and the origins in PUBLIC_PGD_EMBED_ORIGINS (set when the site is built) may do it. */
 import type { PGDCommand, PGDMessage, PGDState, PGDLang, PGDPhosphor, PGDDisk, PGDEventData } from '../../react/index';
 import type { CreateGame, GameDisk } from '../games/types';
-import { DISKS, addDisk, isAdded } from '../games/registry';
+import { DISKS, addDisk, isAdded, isBuiltIn } from '../games/registry';
 import { VERSION } from '../components/site';
 import { S, game, tvOn, powerOn, powerOff, setMode, modeKey, MODE_ORDER, MODES, applyLang, lang, LANGS, toggleMute, muted, togglePause, ensureAudio, onTrack, forgetRuntime, menuFire } from './core';
 import { press, release, clearQueued } from './buttons';
@@ -125,10 +125,12 @@ if (embed !== null && window.parent !== window) {
     }
   }
 
-  function insert(src: DiskSource, boot: boolean | undefined, request: number | undefined){
+  // `expect`: the id a kept disk was installed under, checked again each time its disk.js is read
+  function insert(src: DiskSource, boot: boolean | undefined, request: number | undefined, expect?: string){
     let disk: GameDisk, code: string | null;
-    try { ({ disk, game: code } = readSource(src, 1000 + DISKS.length)); } catch (err) { refuse(null, request, message(err)); return; }
+    try { ({ disk, game: code } = readSource(src, 1000 + DISKS.length)); } catch (err) { refuse(expect ?? null, request, message(err)); return; }
     const id = disk.id;
+    if (expect !== undefined && id !== expect) { refuse(expect, request, `the kept disk file is now "${id}", not "${expect}"`); return; }
     guardDrawing(disk);
     const loadError = (err: unknown) => event('disk_error', { game: id, error: `load: ${message(err)}` });
     const load = async (): Promise<CreateGame> => {
@@ -163,13 +165,17 @@ if (embed !== null && window.parent !== window) {
       const entry = cat.disks.find(d => d.id === c.id);
       if (!entry) throw new Error(`the catalogue has no disk "${c.id}"`);
       const kept = await installDisk(url, entry, library, {
+        // everything the box will ask of the disk, checked before it is kept: an installed disk has to play offline
         accept: bytes => {
-          const { disk } = readSource({ pgdisk: bytes }, 1000 + DISKS.length);
+          const { disk, game: code } = readSource({ pgdisk: bytes }, 1000 + DISKS.length);
           if (disk.id !== entry.id) throw new Error(`the disk file is "${disk.id}", not "${entry.id}"`);
+          if (isBuiltIn(disk.id)) throw new Error(`"${disk.id}" is a built-in disk`);
+          if (code === null) throw new Error(`"${disk.id}" has no game.js, so it can't play offline`);
+          gameFromScript(code);
         },
       });
       event('disk_installed', { game: kept.id, version: kept.version });
-      insert({ pgdisk: kept.bytes }, c.boot, c.request);
+      insert({ pgdisk: kept.bytes }, c.boot, c.request, kept.id);
     } catch (err) { refuse(c.id ?? null, c.request, message(err)); }
   }
   async function uninstall(id: string, request: number | undefined){
@@ -188,7 +194,7 @@ if (embed !== null && window.parent !== window) {
   // it is ready and holds the page's commands, so a `load` of an installed disk sent from onReady finds it
   let restoring = true;
   const restored = library.list()
-    .then(kept => { for (const d of kept) insert({ pgdisk: d.bytes }, false, undefined); })
+    .then(kept => { for (const d of kept) insert({ pgdisk: d.bytes }, false, undefined, d.id); })
     .catch(() => {})
     .then(() => { restoring = false; });
 
@@ -235,7 +241,8 @@ if (embed !== null && window.parent !== window) {
         else void uninstall(c.id, c.request);
         break;
       case 'updates':
-        if (typeof c.catalogue === 'string') void checkUpdates(c.catalogue, c.keys, c.request);
+        if (!mayInsert(from, location.origin, allowList)) reply(c.request, false, { error: `${from} may not check installed disks` });
+        else if (typeof c.catalogue === 'string') void checkUpdates(c.catalogue, c.keys, c.request);
         break;
       case 'game': {
         const w = waiting.get(c.request); if (!w) break;
