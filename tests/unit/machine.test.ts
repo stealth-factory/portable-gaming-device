@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { bindHost, type ConsoleHost } from '../../src/console/program/host';
 import type { Platform } from '../../src/console/program/platform';
-import { loadGame } from '../../src/console/program/loader';
+import { loadGame, startConsole, updateBoot } from '../../src/console/program/loader';
 import { scores, forgetScores, loadScores } from '../../src/console/program/scores';
 import { game, runtimeReady, forgetRuntime, startGame, finishGame, togglePause, clearScores, menuFire, update, draw, inGame, S as BAG } from '../../src/console/program/machine';
 import { makeConsoleAPI, mulberry32, type ApiIO } from '../../src/console/program/api';
@@ -140,6 +140,36 @@ describe('the mode machine', () => {
     expect(menuFire()).toBe(true);
     S.mode = 'play';
     expect(menuFire()).toBe(false);
+  });
+});
+
+describe('a quick boot (?boot=quick)', () => {
+  it('skips the splash and the BIOS: the next frame loads the disk asked for, and plays no boot sounds', () => {
+    const t = setup();
+    const sounds: string[] = [];
+    Object.assign(t.P, { quickBoot: () => true, autoloadId: () => null, sounding: true,
+      tone(){ sounds.push('tone'); }, click(){ sounds.push('click'); }, motor(){ sounds.push('motor'); } });
+    t.S.autoDone = true;
+    startConsole('cold');
+    expect(t.S.mode).toBe('boot'); expect(t.S.splashOn).toBe(false); expect(t.S.bootLen).toBe(0);
+    expect(sounds).toEqual([]);
+    updateBoot();
+    expect(t.S.mode).toBe('menu');
+  });
+  it('goes straight to a disk being loaded', () => {
+    const t = setup();
+    Object.assign(t.P, { quickBoot: () => true, autoloadId: () => 'dino' });
+    t.S.autoDone = false;
+    startConsole('warm');
+    updateBoot();
+    expect(t.S.mode).toBe('load'); expect(game.id).toBe('dino');
+  });
+  it('keeps the full boot without it', () => {
+    const t = setup();
+    startConsole('warm');
+    expect(t.S.bootLen).toBeGreaterThan(1);
+    updateBoot();
+    expect(t.S.mode).toBe('boot');
   });
 });
 

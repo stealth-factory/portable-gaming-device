@@ -18,6 +18,10 @@ describe('embedUrl', () => {
     expect(embedUrl('https://pgd.example.com/', { game: 'dino-run', lang: 'zh-hant' })).toBe('https://pgd.example.com/?embed&disk=dino-run#zh-hant');
     expect(embedUrl('/pgd/index.html?x=1', { chrome: true })).toBe('/pgd/index.html?x=1&embed=page');
   });
+  it('asks for a quick boot only when told to', () => {
+    expect(embedUrl('/pgd/index.html', { game: 'chat-1', boot: 'quick' })).toBe('/pgd/index.html?embed&disk=chat-1&boot=quick');
+    expect(embedUrl('/pgd/index.html', { boot: 'full' })).toBe('/pgd/index.html?embed');
+  });
   it('ignores a language the console does not have', () => {
     // @ts-expect-error: not a PGD language
     expect(embedUrl('https://a.b', { lang: 'fr' })).toBe('https://a.b?embed');

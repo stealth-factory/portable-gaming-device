@@ -57,6 +57,7 @@ export function makeWebPlatform(deps: WebPlatformDeps): Platform {
       b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 140);
     },
     autoloadId: () => document.documentElement.dataset.autoload || null,
+    quickBoot: () => document.documentElement.dataset.boot === 'quick',
     onOnline(fn){ addEventListener('online', fn); },
     onSettings(fn){ addEventListener(SETTINGS_EVENT, fn); },
   };

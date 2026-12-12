@@ -1,7 +1,8 @@
 /* The embed bridge (GAM-64): lets a page that shows the console in an iframe drive it, hear what it does, and put
    its own disks in the box (games an AI harness makes).
    Opted into with `?embed` in the frame's address (`?embed=page` keeps the header and the leaflet; plain `?embed`
-   shows just the set). `?disk=<id or slug>` boots straight into that disk on the first power-on.
+   shows just the set). `?disk=<id or slug>` boots straight into that disk on the first power-on, and `?boot=quick`
+   skips the splash and the BIOS on every boot (the game's own loading screen stays).
    The protocol's types are in react/index.d.ts, shared with the <PGDConsole> component.
    Messages go only to the page around the frame: to the origin in `?origin=`, else the referrer's; commands are
    taken only from that window and origin. Inserting a disk runs its code on this site, so only the same origin,
@@ -67,6 +68,8 @@ if (embed !== null) {
   // a disk the page will insert may not be in the box yet: keep the name, the boot looks for it when it ends
   const disk = params.get('disk');
   if (disk) root.dataset.autoload = findDisk(disk)?.id ?? disk;
+  // `?boot=quick`: no splash or BIOS on any boot, straight to the disk (or the menu); for app previews while making a game
+  if (params.get('boot') === 'quick') root.dataset.boot = 'quick';
 }
 
 if (embed !== null && window.parent !== window) {
