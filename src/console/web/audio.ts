@@ -7,9 +7,27 @@
 export let ac: AudioContext | null = null, muted = false;
 export function setMuted(v: boolean){ muted = v; }
 
+// A context made with no user gesture yet (an app that powers the set on as its page loads, above all on phones)
+// starts suspended: its clock stands still, so everything scheduled on it (the boot's chime, beep and drive) would
+// all play at once whenever the player first touches the page, out of step with the picture. So when a gesture
+// wakes a context that has been suspended for more than a moment, what was queued on it is dropped first (hush);
+// the sounds that gesture makes next are scheduled on a fresh output and keep their timing.
+let suspendedAt: number | null = null;
+const STALE_MS = 250;
 export function ensureAudio(){
-  if (!ac) { try { const Ctx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; ac = Ctx ? new Ctx() : null; } catch (e) { ac = null; } }
-  if (ac && ac.state === 'suspended') ac.resume().catch(()=>{});
+  if (!ac) {
+    try { const Ctx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; ac = Ctx ? new Ctx() : null; } catch (e) { ac = null; }
+    if (ac) {
+      const c = ac;
+      suspendedAt = c.state === 'running' ? null : performance.now();
+      c.addEventListener('statechange', () => { if (c.state === 'running') suspendedAt = null; else if (suspendedAt === null) suspendedAt = performance.now(); });
+    }
+  }
+  if (ac && ac.state !== 'running') {
+    const now = performance.now();
+    if (suspendedAt !== null && now - suspendedAt > STALE_MS) { hush(); suspendedAt = now; }
+    ac.resume().catch(()=>{});
+  }
 }
 
 let outNode: GainNode | null = null;
