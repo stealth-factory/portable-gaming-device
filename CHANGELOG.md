@@ -3,6 +3,12 @@
 Every release of PGD (called Game Guy up to v0.10.0), and what changed in it. Generated from the commit
 subjects, which is why they are worth writing carefully.
 
+## [0.22.0] - 2026-12-12
+
+### Features
+
+- **console**: Install disks from a catalogue and keep them offline (GAM-117) (#171)
+
 ## [0.21.0] - 2026-11-21
 
 ### Bug Fixes
