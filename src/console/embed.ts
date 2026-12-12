@@ -153,12 +153,16 @@ if (embed !== null && window.parent !== window) {
 
   /* ---- the disk library (GAM-117): disks installed from a catalogue, kept in IndexedDB for offline play ---- */
   const library = openIdbStore();
+  // a relative catalogue is relative to this page (a self-hosted console under /pgd/ has its own base), so the
+  // catalogue, its disk files and the address kept for update checks all agree
+  const absolute = (url: string) => new URL(url, document.baseURI).href;
   async function install(c: Extract<PGDCommand, { command: 'install' }>){
     try {
-      const cat = await fetchCatalogue(c.catalogue, { keys: c.keys });
+      const url = absolute(c.catalogue);
+      const cat = await fetchCatalogue(url, { keys: c.keys });
       const entry = cat.disks.find(d => d.id === c.id);
       if (!entry) throw new Error(`the catalogue has no disk "${c.id}"`);
-      const kept = await installDisk(c.catalogue, entry, library, {
+      const kept = await installDisk(url, entry, library, {
         accept: bytes => {
           const { disk } = readSource({ pgdisk: bytes }, 1000 + DISKS.length);
           if (disk.id !== entry.id) throw new Error(`the disk file is "${disk.id}", not "${entry.id}"`);
@@ -174,8 +178,9 @@ if (embed !== null && window.parent !== window) {
   }
   async function checkUpdates(catalogue: string, keys: string[] | undefined, request: number | undefined){
     try {
-      const cat = await fetchCatalogue(catalogue, { keys });
-      const ids = updatesFor(await library.list(), cat, catalogue).map(e => e.id);
+      const url = absolute(catalogue);
+      const cat = await fetchCatalogue(url, { keys });
+      const ids = updatesFor(await library.list(), cat, url).map(e => e.id);
       post({ pgd: 1, type: 'updates', request, ids });
     } catch (err) { reply(request, false, { error: message(err) }); }
   }

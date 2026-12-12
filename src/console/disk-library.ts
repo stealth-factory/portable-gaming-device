@@ -109,7 +109,8 @@ export async function fetchCatalogue(url: string, opts: { keys?: string[]; fetch
   return parseCatalogue(JSON.parse(new TextDecoder().decode(raw)));
 }
 
-/** The disk file's address: entries give it relative to the catalogue. */
+/** The disk file's address: entries give it relative to the catalogue. Pass an absolute catalogue URL (the embed
+    bridge resolves it against the page); a bare path is resolved as if from the site's root. */
 export const diskUrl = (catalogueUrl: string, entry: CatalogueEntry) => new URL(entry.url, new URL(catalogueUrl, 'http://x/')).href.replace(/^http:\/\/x/, '');
 
 /** Download one disk, check it against its catalogue entry, and keep it. Returns what was stored. */
