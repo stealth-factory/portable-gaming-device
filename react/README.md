@@ -50,6 +50,7 @@ It renders on the server as a plain `<iframe>` and touches `window` only in effe
 | `onEvent(name, data)` | Every event the console tracks, with the same names and fields as its analytics (the table in the [main README](../README.md#analytics): `game_load`, `game_start`, `game_over`, `high_score` …), plus `disk_inserted`, `disk_error`, `nameplate_error` and `splash_error`. |
 | `onGameOver({ game, score })` | A game ended. |
 | `onDiskError({ game, stage, message })` | One of your disks failed. `stage` is `insert` (a bad disk.js, a cover or preview that fails its checks, an origin that isn't allowed, or a `drawCover` or `drawPreview` that threw: the launcher then shows the floppy label), `load` (a bad game.js, no game sent, or `drawLoad` or `create` threw) or `run` (it threw while playing). After a `load` or `run` failure, the console goes back to the disk menu. Replacing the disk that is loading or playing also goes back to the menu, so the old code stops. |
+| `onUpdates(ids, request)` | The answer to an `updates` command: the installed disks the catalogue has a newer version of, and the command's `request`. |
 
 ## The ref
 
@@ -155,7 +156,7 @@ const CATALOGUE = 'https://store.example.com/disks/v1/index.json';
 
 // install (or update to the catalogue's version) and boot it
 pgd.current?.send({ command: 'install', catalogue: CATALOGUE, id: 'rock-drop', boot: true, request: 1 });
-// which installed disks have a newer version? answered with { type: 'updates', ids }
+// which installed disks have a newer version? the answer comes to onUpdates(ids, request)
 pgd.current?.send({ command: 'updates', catalogue: CATALOGUE, request: 2 });
 // forget one (it leaves the box when the console next loads)
 pgd.current?.send({ command: 'uninstall', id: 'rock-drop', request: 3 });

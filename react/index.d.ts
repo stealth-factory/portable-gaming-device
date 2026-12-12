@@ -205,6 +205,8 @@ export interface PGDConsoleProps {
   onGameOver?: (result: { game: string; score: number }) => void;
   /** An inserted disk failed: `stage` is insert (bad disk.js, not allowed, or a cover or preview that threw), load (bad game.js, or drawLoad or create threw) or run (it threw while playing). */
   onDiskError?: (error: { game: string | null; stage: 'insert' | 'load' | 'run'; message: string }) => void;
+  /** The answer to an `updates` command: the installed disks the catalogue has a newer version of, and the command's `request`. */
+  onUpdates?: (ids: string[], request: number | undefined) => void;
 }
 
 /** Drive the console from code: `const pgd = useRef<PGDConsoleHandle>(null)`. */

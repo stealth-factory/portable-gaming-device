@@ -162,6 +162,8 @@ export const PGDConsole = forwardRef(function PGDConsole(props, ref) {
         const w = r.waiting.get(m.request); if (!w) return;
         r.waiting.delete(m.request);
         if (m.ok) w.resolve(m.disk); else w.reject(new Error(m.error || 'the console refused the disk'));
+      } else if (m.type === 'updates') {
+        if (p.onUpdates) p.onUpdates(Array.isArray(m.ids) ? m.ids.map(String) : [], m.request);
       } else if (m.type === 'need') {
         const make = r.games.get(m.id);
         if (!make) { send({ command: 'game', request: m.request, error: `no game for "${m.id}"` }); return; }

@@ -155,10 +155,14 @@ export function openIdbStore(name = 'pgd-disks'): DiskStore {
     req.onsuccess = () => ok(req.result);
     req.onerror = () => fail(req.error);
   });
+  // settles when the transaction does, not the request: a write whose transaction aborts (quota, a closed
+  // database) must not be reported as kept
   const run = <T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest): Promise<T> => db.then(d => new Promise<T>((ok, fail) => {
-    const req = f(d.transaction('disks', mode).objectStore('disks'));
-    req.onsuccess = () => ok(req.result as T);
-    req.onerror = () => fail(req.error);
+    const tx = d.transaction('disks', mode);
+    const req = f(tx.objectStore('disks'));
+    tx.oncomplete = () => ok(req.result as T);
+    tx.onabort = () => fail(tx.error ?? req.error ?? new Error('the disk store transaction was aborted'));
+    tx.onerror = () => fail(tx.error ?? req.error);
   }));
   return {
     get: id => run<InstalledDisk | undefined>('readonly', s => s.get(id)),
