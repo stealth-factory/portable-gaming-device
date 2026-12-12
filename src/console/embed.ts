@@ -146,7 +146,7 @@ if (embed !== null && window.parent !== window) {
     forgetUnreachable(id);
     event('disk_inserted', { game: id, version: disk.version });
     reply(request, true, { disk: about(disk) });
-    sayReady();
+    if (!restoring) sayReady();
     if (boot) loadDisk(id);
     else if (inDrive && tvOn) startConsole('warm');
   }
@@ -184,8 +184,13 @@ if (embed !== null && window.parent !== window) {
       post({ pgd: 1, type: 'updates', request, ids });
     } catch (err) { reply(request, false, { error: message(err) }); }
   }
-  // put every installed disk back in the box: they play with no connection
-  library.list().then(kept => { for (const d of kept) insert({ pgdisk: d.bytes }, false, undefined); }).catch(() => {});
+  // put every installed disk back in the box: they play with no connection. Until that is done the console doesn't say
+  // it is ready and holds the page's commands, so a `load` of an installed disk sent from onReady finds it
+  let restoring = true;
+  const restored = library.list()
+    .then(kept => { for (const d of kept) insert({ pgdisk: d.bytes }, false, undefined); })
+    .catch(() => {})
+    .then(() => { restoring = false; });
 
   /* HOLD from the page: applied now if a game is running, otherwise when the next one starts (once: the player can still
      press HOLD themselves after that) */
@@ -245,7 +250,8 @@ if (embed !== null && window.parent !== window) {
     if (e.source !== window.parent || (target !== '*' && e.origin !== target)) return;
     const m = e.data;
     if (!m || m.pgd !== 1 || m.type !== 'command' || typeof m.command !== 'string') return;
-    run(m as PGDCommand, e.origin);
+    if (restoring) restored.then(() => run(m as PGDCommand, e.origin));
+    else run(m as PGDCommand, e.origin);
   });
 
   onTrack((name, data) => event(name, data));
@@ -271,7 +277,7 @@ if (embed !== null && window.parent !== window) {
   const wrapEl = document.querySelector('.wrap'); if (wrapEl) ro.observe(wrapEl);
   new MutationObserver(size).observe(root, { attributes: true, attributeFilter: ['data-layout'] });
 
-  sayReady();
+  restored.then(sayReady);
   size();
   requestAnimationFrame(watch);
 }

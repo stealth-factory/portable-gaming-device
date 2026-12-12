@@ -111,7 +111,11 @@ export async function fetchCatalogue(url: string, opts: { keys?: string[]; fetch
 
 /** The disk file's address: entries give it relative to the catalogue. Pass an absolute catalogue URL (the embed
     bridge resolves it against the page); a bare path is resolved as if from the site's root. */
-export const diskUrl = (catalogueUrl: string, entry: CatalogueEntry) => new URL(entry.url, new URL(catalogueUrl, 'http://x/')).href.replace(/^http:\/\/x/, '');
+export function diskUrl(catalogueUrl: string, entry: CatalogueEntry): string {
+  const placeholder = 'http://pgd.invalid';
+  const u = new URL(entry.url, new URL(catalogueUrl, `${placeholder}/`));
+  return u.origin === placeholder ? u.pathname + u.search + u.hash : u.href;
+}
 
 /** Download one disk, check it against its catalogue entry, and keep it. Returns what was stored. */
 export async function installDisk(catalogueUrl: string, entry: CatalogueEntry, store: DiskStore, opts: { fetch?: Fetch; contract?: number; now?: () => number; accept?: (bytes: Uint8Array) => void } = {}): Promise<InstalledDisk> {

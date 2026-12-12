@@ -90,5 +90,6 @@ describe('updatesFor and diskUrl', () => {
   it('resolves disk files against the catalogue', () => {
     expect(diskUrl(CAT, { ...ENTRY, url: 'rock-drop-2.pgdisk' })).toBe('https://store.example.com/disks/v1/rock-drop-2.pgdisk');
     expect(diskUrl('/pgd/disks/index.json', { ...ENTRY, url: 'a.pgdisk' })).toBe('/pgd/disks/a.pgdisk');
+    expect(diskUrl('http://x.example.com/disks/index.json', { ...ENTRY, url: 'g.pgdisk' })).toBe('http://x.example.com/disks/g.pgdisk');
   });
 });
