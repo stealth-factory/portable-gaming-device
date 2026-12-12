@@ -146,7 +146,7 @@ Everything else (props, state, events) works from any origin.
 
 ### Installed disks: a game store, played offline
 
-`disks` and `insertDisk` last until the frame reloads. To keep a game, install it from a catalogue instead: the console downloads the `.pgdisk`, checks it against the catalogue and keeps it in IndexedDB, so it is back in the box on every later load, with or without a connection (also in the installed web app).
+`disks` and `insertDisk` last until the frame reloads. To keep a game, install it from a catalogue instead: the console downloads the `.pgdisk`, checks it against the catalogue and keeps it in IndexedDB, so it is back in the box every time your page frames the console again, with or without a connection (also when your own app is installed as a web app and its pages are cached). Installed disks belong to the framed console: they are kept under the console's origin and restored by the embed bridge, so opening that console on its own, outside a frame, doesn't show them.
 
 The catalogue is the same format 1 `index.json` the PGD site publishes ([tools/disks/README.md](../tools/disks/README.md)): any site can serve one, so a store keeps its own list of games and the console only needs its address.
 
