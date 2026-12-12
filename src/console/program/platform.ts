@@ -61,6 +61,9 @@ export interface Platform {
 
   /** The disk a game's own page boots straight into the first time (`/dino-run`), or null on the console's page. */
   autoloadId(): string | null;
+  /** Skip the splash and the BIOS on every boot (an app framing the console for game development, `?boot=quick`):
+      power-on, RESET and SELECT go straight to the disk, or the menu. Leave it out for the full boot. */
+  quickBoot?(): boolean;
   /** Called when the network comes back, so disks that failed to arrive can be tried again. */
   onOnline(fn: () => void): void;
   /** Called when the player resets settings or clears scores from the leaflet. */

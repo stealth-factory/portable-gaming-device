@@ -8,12 +8,13 @@ const LANGS = ['en', 'zh-hant', 'zh-hans'];
 
 /** The frame's address: the build's root page with the embed flags. Works on any static host (no clean URLs needed). */
 export function embedUrl(src, options = {}) {
-  const { game, lang, chrome } = options;
+  const { game, lang, chrome, boot } = options;
   const [base, hash = ''] = String(src).split('#');
   const [path, query = ''] = base.split('?');
   const q = new URLSearchParams(query);
   q.set('embed', chrome ? 'page' : '');
   if (game) q.set('disk', game);
+  if (boot === 'quick') q.set('boot', 'quick');
   const l = lang && LANGS.includes(lang) ? lang : hash;
   const qs = q.toString().replace(/(^|&)embed=(&|$)/, '$1embed$2');   // a bare `embed` flag
   return `${path}?${qs}${l ? `#${l}` : ''}`;
@@ -47,7 +48,7 @@ function keyOf(d) {
 }
 
 export const PGDConsole = forwardRef(function PGDConsole(props, ref) {
-  const { src, game, power, lang, phosphor, sound, paused, disks, chrome = false, title = 'PGD-01 Portable Gaming Device', className, style } = props;
+  const { src, game, power, lang, phosphor, sound, paused, disks, chrome = false, boot = 'full', title = 'PGD-01 Portable Gaming Device', className, style } = props;
   const frame = useRef(null);
   const state = useRef(null);
   const ready = useRef(false);
@@ -64,14 +65,14 @@ export const PGDConsole = forwardRef(function PGDConsole(props, ref) {
   // and the `disks` already in this console (by content, so a new array with the same disks sends nothing)
   const requests = useRef({ next: 0, waiting: new Map(), games: new Map(), pending: [], sent: new Map() });
 
-  // The frame's address only changes with src and chrome. The first game and language go in the address so the
+  // The frame's address only changes with src, chrome and boot. The first game and language go in the address so the
   // first boot lands on them; later changes are sent as commands, so the console keeps running.
-  // (when src or chrome change, the new frame starts on the latest game and language)
+  // (when src, chrome or boot change, the new frame starts on the latest game and language)
   const urlGame = useRef(game);
   const url = useMemo(() => {
     urlGame.current = latest.current.game;
-    return embedUrl(src, { game: latest.current.game, lang: latest.current.lang, chrome });
-  }, [src, chrome]);
+    return embedUrl(src, { game: latest.current.game, lang: latest.current.lang, chrome, boot });
+  }, [src, chrome, boot]);
   const origin = useMemo(() => originOf(src), [src]);
 
   const send = useCallback(cmd => {

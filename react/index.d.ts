@@ -191,6 +191,10 @@ export interface PGDConsoleProps {
   splash?: PGDSplash | string | false | null;
   /** Show the page around the set too: the header, the instructions bar and leaflet. Default false: just the set. */
   chrome?: boolean;
+  /** `quick` skips the splash and the BIOS on every boot (power-on, RESET, SELECT): the set goes straight to the disk
+      being loaded, or the disk menu. The game's own loading screen stays. For previews while a game is being made.
+      Default `full`. Changing it reloads the frame. */
+  boot?: 'full' | 'quick';
   /** The frame's accessible name. Default "PGD-01 Portable Gaming Device". */
   title?: string;
   className?: string;
@@ -242,7 +246,7 @@ export interface PGDConsoleHandle {
 export declare const PGDConsole: ForwardRefExoticComponent<PGDConsoleProps & RefAttributes<PGDConsoleHandle>>;
 
 /** The frame's address for a PGD build: `src` plus the embed flags. Exported for apps that make the iframe themselves. */
-export declare function embedUrl(src: string, options?: { game?: string; lang?: PGDLang; chrome?: boolean }): string;
+export declare function embedUrl(src: string, options?: { game?: string; lang?: PGDLang; chrome?: boolean; boot?: 'full' | 'quick' }): string;
 
 /** Whether a posted message is from the PGD bridge. */
 export declare function isPGDMessage(data: unknown): data is PGDMessage;

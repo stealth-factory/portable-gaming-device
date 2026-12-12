@@ -579,6 +579,8 @@ A React app, such as a builder where an AI harness writes games, can embed the c
 
 The app can also brand the console: the `nameplate` prop puts its own name or logo on the badge in place of `PGD · PORTABLE GAMING DEVICE` and can change the `PGD-01` model code, and the console takes that name everywhere it says its own: the BIOS banner, `STARTING …-DOS`, the launcher's header, the cabinet stamp and the burnt-in title ([Your own nameplate](../react/README.md#your-own-nameplate)). The `splash` prop shows the app's own name or logo on the tube when the set is switched on, in place of PGD's, or none ([Your own boot splash](../react/README.md#your-own-boot-splash)). Games are unaffected: a disk never sees the console's name.
 
+While a game is being made, `boot="quick"` skips the splash and the BIOS on every boot, so inserting a disk with `boot` goes straight to its loading screen ([`boot`](../react/README.md#props)). The disk's own load, with its drive sounds and `drawLoad`, still runs: it is part of the game.
+
 The app can frame the PGD site, or serve the console itself: install a `console-vX.Y.Z` tag, run `npx pgd-console public/pgd` and use `<PGDConsole src="/pgd/index.html">` ([self-hosting](../react/README.md#self-hosting-the-console)). Self-hosted, the console shares the app's origin, so it takes the app's disks with nothing to configure. `npm run build:console` builds the same console from a checkout of this repo.
 
 The rest of this section covers only what a game author needs to know.

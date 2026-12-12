@@ -39,6 +39,7 @@ It renders on the server as a plain `<iframe>` and touches `window` only in effe
 | `nameplate` | Your own name or logo on the set's nameplate, in place of `PGD · PORTABLE GAMING DEVICE`, which also renames the console on the tube and the cabinet (see [Your own nameplate](#your-own-nameplate)). Leave it out for the PGD plate. |
 | `splash` | Your own splash on the tube when the set is switched on: a name, a logo or both; `false` for none (see [Your own boot splash](#your-own-boot-splash)). Leave it out for PGD's own. |
 | `chrome` | `true` also shows the page around the set: the header, the instructions bar and the leaflet. |
+| `boot` | `quick` skips the splash and the BIOS on every boot (power-on, RESET, SELECT, and loading a disk with the set on): the set goes straight to the disk being loaded, or the disk menu. The disk's own loading screen and drive sounds stay. Meant for previews while a game is being made; default `full`. Changing it reloads the frame. |
 | `title`, `className`, `style` | For the iframe. Without a `height` in `style`, the frame takes the set's height on the desk layout, a 9:16 box (at most the screen's height) on the upright phone layout, and a 6:5 box on the others. Below 480 px wide the set switches to that upright phone layout, which fills whatever box it gets. |
 
 ## Data coming out

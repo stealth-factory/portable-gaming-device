@@ -87,6 +87,9 @@ export function startConsole(kind: 'cold' | 'warm'){
   setGame(null); P.setManual('console'); useButtons(BOOT_BUTTONS);
   // a cold boot shows the splash first (unless the app framing the console turned it off); the BIOS and its
   // sounds start when it ends, so a skipped splash doesn't leave them running late
+  // a quick boot (an app framing the console for game development) has no splash, BIOS or boot sounds: the next
+  // frame goes straight to the disk being loaded, or the menu. The tube still warms up, and the game's own load stays.
+  if (P.quickBoot?.()) { S.splashOn = false; S.bootLen = 0; return; }
   S.splashOn = kind === 'cold' && !!splash();
   if (S.splashOn) { S.splashAt = S.bootAt; S.splashT = 0; playChime(); } else playBoot(kind);
 }
