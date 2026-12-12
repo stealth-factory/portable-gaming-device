@@ -38,6 +38,8 @@ export function addDisk(disk: GameDisk, load: () => Promise<CreateGame>): void {
   DISKS.sort((a, b) => a.order - b.order);
   added.set(disk.id, load);
 }
+/** Whether `id` is one of the disks bundled into the build (addDisk refuses those). */
+export const isBuiltIn = (id: string) => BUILT_IN.has(id);
 /** Whether a disk was added at run time (see addDisk). */
 export const isAdded = (id: string) => added.has(id);
 

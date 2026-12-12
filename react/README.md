@@ -50,6 +50,7 @@ It renders on the server as a plain `<iframe>` and touches `window` only in effe
 | `onEvent(name, data)` | Every event the console tracks, with the same names and fields as its analytics (the table in the [main README](../README.md#analytics): `game_load`, `game_start`, `game_over`, `high_score` …), plus `disk_inserted`, `disk_error`, `nameplate_error` and `splash_error`. |
 | `onGameOver({ game, score })` | A game ended. |
 | `onDiskError({ game, stage, message })` | One of your disks failed. `stage` is `insert` (a bad disk.js, a cover or preview that fails its checks, an origin that isn't allowed, or a `drawCover` or `drawPreview` that threw: the launcher then shows the floppy label), `load` (a bad game.js, no game sent, or `drawLoad` or `create` threw) or `run` (it threw while playing). After a `load` or `run` failure, the console goes back to the disk menu. Replacing the disk that is loading or playing also goes back to the menu, so the old code stops. |
+| `onUpdates(ids, request)` | The answer to an `updates` command: the installed disks the catalogue has a newer version of, and the command's `request`. |
 
 ## The ref
 
@@ -142,6 +143,26 @@ PUBLIC_PGD_EMBED_ORIGINS="https://builder.example.com,https://*.vercel.app" npm 
 ```
 
 Everything else (props, state, events) works from any origin.
+
+### Installed disks: a game store, played offline
+
+`disks` and `insertDisk` last until the frame reloads. To keep a game, install it from a catalogue instead: the console downloads the `.pgdisk`, checks it against the catalogue and keeps it in IndexedDB, so it is back in the box every time your page frames the console again, with or without a connection (also when your own app is installed as a web app and its pages are cached). Installed disks belong to the framed console: they are kept under the console's origin and restored by the embed bridge, so opening that console on its own, outside a frame, doesn't show them.
+
+The catalogue is the same format 1 `index.json` the PGD site publishes ([tools/disks/README.md](../tools/disks/README.md)): any site can serve one, so a store keeps its own list of games and the console only needs its address.
+
+```tsx
+const pgd = useRef<PGDConsoleHandle>(null);
+const CATALOGUE = 'https://store.example.com/disks/v1/index.json';
+
+// install (or update to the catalogue's version) and boot it
+pgd.current?.send({ command: 'install', catalogue: CATALOGUE, id: 'rock-drop', boot: true, request: 1 });
+// which installed disks have a newer version? the answer comes to onUpdates(ids, request)
+pgd.current?.send({ command: 'updates', catalogue: CATALOGUE, request: 2 });
+// forget one (it leaves the box when the console next loads)
+pgd.current?.send({ command: 'uninstall', id: 'rock-drop', request: 3 });
+```
+
+Pass `keys` (raw Ed25519 public keys, base64, as in `tools/disks/keys/`) to require a signed catalogue (an empty list refuses every catalogue rather than accepting unsigned ones). The same origins that may insert disks may install them, remove them and check them for updates. A disk is kept only once the console has read it through: its id, its `game.js` and its game factory, so an installed disk always plays offline, and a built-in disk's id is refused. An `uninstall` sent while the same disk is still downloading cancels that install. In a browser with no IndexedDB, an installed disk is kept only until the frame reloads. The console sends `disk_installed` and `disk_removed` events, and answers `install` as it answers `insert`.
 
 ## Your own nameplate
 
