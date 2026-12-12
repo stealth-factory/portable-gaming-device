@@ -113,7 +113,7 @@ export async function fetchCatalogue(url: string, opts: { keys?: string[]; fetch
 export const diskUrl = (catalogueUrl: string, entry: CatalogueEntry) => new URL(entry.url, new URL(catalogueUrl, 'http://x/')).href.replace(/^http:\/\/x/, '');
 
 /** Download one disk, check it against its catalogue entry, and keep it. Returns what was stored. */
-export async function installDisk(catalogueUrl: string, entry: CatalogueEntry, store: DiskStore, opts: { fetch?: Fetch; contract?: number; now?: () => number } = {}): Promise<InstalledDisk> {
+export async function installDisk(catalogueUrl: string, entry: CatalogueEntry, store: DiskStore, opts: { fetch?: Fetch; contract?: number; now?: () => number; accept?: (bytes: Uint8Array) => void } = {}): Promise<InstalledDisk> {
   const contract = opts.contract ?? 1;
   if (entry.contract > contract) throw new Error(`"${entry.id}" needs console contract ${entry.contract}; this console has ${contract}`);
   const res = await (opts.fetch ?? fetch)(diskUrl(catalogueUrl, entry));
@@ -121,6 +121,9 @@ export async function installDisk(catalogueUrl: string, entry: CatalogueEntry, s
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (bytes.length !== entry.bytes) throw new Error(`"${entry.id}" is ${bytes.length} bytes; the catalogue says ${entry.bytes}`);
   if ((await sha256Hex(bytes)) !== entry.sha256) throw new Error(`"${entry.id}" does not match its SHA-256`);
+  // the host's own check (that the console can read the disk) runs before the stored copy is replaced, so a bad
+  // update never takes the place of a version that works
+  opts.accept?.(bytes);
   const disk: InstalledDisk = { id: entry.id, version: entry.version, sha256: entry.sha256, catalogue: catalogueUrl, installedAt: (opts.now ?? Date.now)(), bytes };
   await store.put(disk);
   return disk;

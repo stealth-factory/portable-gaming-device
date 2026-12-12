@@ -69,6 +69,14 @@ describe('installDisk', () => {
     await expect(installDisk(CAT, { ...ENTRY, contract: 2 }, store, { fetch: site({}) })).rejects.toThrow(/contract 2/);
     expect(await store.list()).toEqual([]);
   });
+  it('keeps the working copy when the host refuses the new one', async () => {
+    const store = memoryStore();
+    const old = { id: 'rock-drop', version: 1, sha256: 'x', catalogue: CAT, installedAt: 1, bytes: new Uint8Array([1]) };
+    await store.put(old);
+    const accept = () => { throw new Error('bad disk.js'); };
+    await expect(installDisk(CAT, ENTRY, store, { fetch: site({ '/disks/v1/rock-drop-2.pgdisk': FILE }), accept })).rejects.toThrow(/bad disk/);
+    expect(await store.get('rock-drop')).toEqual(old);
+  });
 });
 
 describe('updatesFor and diskUrl', () => {

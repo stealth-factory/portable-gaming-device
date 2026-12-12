@@ -158,7 +158,12 @@ if (embed !== null && window.parent !== window) {
       const cat = await fetchCatalogue(c.catalogue, { keys: c.keys });
       const entry = cat.disks.find(d => d.id === c.id);
       if (!entry) throw new Error(`the catalogue has no disk "${c.id}"`);
-      const kept = await installDisk(c.catalogue, entry, library);
+      const kept = await installDisk(c.catalogue, entry, library, {
+        accept: bytes => {
+          const { disk } = readSource({ pgdisk: bytes }, 1000 + DISKS.length);
+          if (disk.id !== entry.id) throw new Error(`the disk file is "${disk.id}", not "${entry.id}"`);
+        },
+      });
       event('disk_installed', { game: kept.id, version: kept.version });
       insert({ pgdisk: kept.bytes }, c.boot, c.request);
     } catch (err) { refuse(c.id ?? null, c.request, message(err)); }
