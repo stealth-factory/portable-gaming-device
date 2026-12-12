@@ -158,7 +158,10 @@ if (embed !== null && window.parent !== window) {
   // a relative catalogue is relative to this page (a self-hosted console under /pgd/ has its own base), so the
   // catalogue, its disk files and the address kept for update checks all agree
   const absolute = (url: string) => new URL(url, document.baseURI).href;
+  // bumped by uninstall, so an install still downloading when its disk is removed doesn't put it back
+  const removals = new Map<string, number>();
   async function install(c: Extract<PGDCommand, { command: 'install' }>){
+    const started = removals.get(c.id) ?? 0;
     try {
       const url = absolute(c.catalogue);
       const cat = await fetchCatalogue(url, { keys: c.keys });
@@ -167,6 +170,7 @@ if (embed !== null && window.parent !== window) {
       const kept = await installDisk(url, entry, library, {
         // everything the box will ask of the disk, checked before it is kept: an installed disk has to play offline
         accept: bytes => {
+          if ((removals.get(c.id) ?? 0) !== started) throw new Error(`"${c.id}" was uninstalled while it downloaded`);
           const { disk, game: code } = readSource({ pgdisk: bytes }, 1000 + DISKS.length);
           if (disk.id !== entry.id) throw new Error(`the disk file is "${disk.id}", not "${entry.id}"`);
           if (isBuiltIn(disk.id)) throw new Error(`"${disk.id}" is a built-in disk`);
@@ -179,6 +183,7 @@ if (embed !== null && window.parent !== window) {
     } catch (err) { refuse(c.id ?? null, c.request, message(err)); }
   }
   async function uninstall(id: string, request: number | undefined){
+    removals.set(id, (removals.get(id) ?? 0) + 1);
     try { await library.remove(id); event('disk_removed', { game: id }); reply(request, true); }
     catch (err) { reply(request, false, { error: message(err) }); }
   }

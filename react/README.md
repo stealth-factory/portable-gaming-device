@@ -162,7 +162,7 @@ pgd.current?.send({ command: 'updates', catalogue: CATALOGUE, request: 2 });
 pgd.current?.send({ command: 'uninstall', id: 'rock-drop', request: 3 });
 ```
 
-Pass `keys` (raw Ed25519 public keys, base64, as in `tools/disks/keys/`) to require a signed catalogue (an empty list refuses every catalogue rather than accepting unsigned ones). The same origins that may insert disks may install them, remove them and check them for updates. A disk is kept only once the console has read it through: its id, its `game.js` and its game factory, so an installed disk always plays offline, and a built-in disk's id is refused. The console sends `disk_installed` and `disk_removed` events, and answers `install` as it answers `insert`.
+Pass `keys` (raw Ed25519 public keys, base64, as in `tools/disks/keys/`) to require a signed catalogue (an empty list refuses every catalogue rather than accepting unsigned ones). The same origins that may insert disks may install them, remove them and check them for updates. A disk is kept only once the console has read it through: its id, its `game.js` and its game factory, so an installed disk always plays offline, and a built-in disk's id is refused. An `uninstall` sent while the same disk is still downloading cancels that install. In a browser with no IndexedDB, an installed disk is kept only until the frame reloads. The console sends `disk_installed` and `disk_removed` events, and answers `install` as it answers `insert`.
 
 ## Your own nameplate
 

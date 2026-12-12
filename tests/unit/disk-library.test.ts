@@ -55,6 +55,7 @@ describe('signatures', () => {
   it('looks for the signature beside the catalogue, keeping its query', async () => {
     expect(signatureUrl(`${CAT}?channel=beta`)).toBe('https://store.example.com/disks/v1/index.json.sig?channel=beta');
     expect(signatureUrl('/disks/v1/index.json?channel=beta')).toBe('/disks/v1/index.json.sig?channel=beta');
+    expect(signatureUrl('catalogue/index.json')).toBe('catalogue/index.json.sig');
     const seen: string[] = [];
     const fetch = site({ '/disks/v1/index.json': INDEX, '/disks/v1/index.json.sig': SIG }, seen);
     await fetchCatalogue(`${CAT}?channel=beta`, { keys: [DEV_KEY], fetch });

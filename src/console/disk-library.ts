@@ -102,10 +102,9 @@ export async function verifySignature(data: Uint8Array, sig: string, keys: strin
 
 /** The signature's address: index.json.sig beside the catalogue, keeping any query (`index.json?channel=beta`). */
 export function signatureUrl(catalogueUrl: string): string {
-  const placeholder = 'http://pgd.invalid';
-  const u = new URL(catalogueUrl, `${placeholder}/`);
-  u.pathname += '.sig';
-  return u.origin === placeholder ? u.pathname + u.search + u.hash : u.href;
+  // on the text, not a parsed URL, so a relative address stays relative to the same place
+  const cut = catalogueUrl.search(/[?#]/);
+  return cut < 0 ? `${catalogueUrl}.sig` : `${catalogueUrl.slice(0, cut)}.sig${catalogueUrl.slice(cut)}`;
 }
 
 /** Fetch and check a catalogue. With `keys`, the catalogue must carry a signature (index.json.sig beside it) from one
